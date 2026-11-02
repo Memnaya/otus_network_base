@@ -166,18 +166,42 @@ Gi0/3               Altn BLK 4         128.4    Shr
 
 ## Наблюдение за процессом выбора протоколом STP порта, исходя из стоимости портов
 
-В нашей конфигурации заблокированным портом являеся gi0/3 на s3. Я попробовала поменять его стоимость на единицу. Изменений не последовало, поэтому я целенаправлено сделала gi0/1 худшим вариантом увеличив его cost в 100. Теперь он стал альтернативным. Далее стоимость вернула обратно на 4, убрав изменения.
+В моей конфигурации заблокированным портом являеся gi0/3 на s3. Меняем стоимость порта и смотрим на переназначение после изменения стоимости. Теперь блокируется gi0/3 порт на s2. Ранее заблокированный gi0/3 на s3 при этом стал назначенным. После наблюдений возвращаю всё в исходное состояние.
+
 ```bash
 S3(config)#int gi0/1
-S3(config-if)#spanning-tree vlan 1 cost 100
+S3(config-if)#spanning-tree vlan 1 cost 2
 S3(config-if)#do show sp
+
+S2#show sp
 
 VLAN0001
   Spanning tree enabled protocol rstp
   Root ID    Priority    32769
              Address     5000.0001.0000
-             Cost        8
-             Port        4 (GigabitEthernet0/3)
+             Cost        4
+             Port        2 (GigabitEthernet0/1)
+             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec
+
+  Bridge ID  Priority    32769  (priority 32768 sys-id-ext 1)
+             Address     5000.0002.0000
+             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec
+             Aging Time  300 sec
+
+Interface           Role Sts Cost      Prio.Nbr Type
+------------------- ---- --- --------- -------- --------------------------------
+Gi0/1               Root FWD 4         128.2    Shr
+Gi0/3               Altn BLK 4         128.4    Shr
+
+
+S3(config)#do show sp
+
+VLAN0001
+  Spanning tree enabled protocol rstp
+  Root ID    Priority    32769
+             Address     5000.0001.0000
+             Cost        2
+             Port        2 (GigabitEthernet0/1)
              Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec
 
   Bridge ID  Priority    32769  (priority 32768 sys-id-ext 1)
@@ -187,8 +211,9 @@ VLAN0001
 
 Interface           Role Sts Cost      Prio.Nbr Type
 ------------------- ---- --- --------- -------- --------------------------------
-Gi0/1               Altn BLK 100       128.2    Shr
-Gi0/3               Root FWD 4         128.4    Shr
+Gi0/1               Root FWD 2         128.2    Shr
+Gi0/3               Desg FWD 4         128.4    Shr
+
 ```
 - Почему протокол spanning-tree заменяет ранее заблокированный порт на назначенный порт и блокирует порт, который был назначенным портом на другом коммутаторе?
     Ответ: Потому что протокол выбирает один корневой порт на каждом некорневом коммутаторе и один назначенный порт на каждый сегмент. При изменении стоимости пути эти выборы пересчитываются.
